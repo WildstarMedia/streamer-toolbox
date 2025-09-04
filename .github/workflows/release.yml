@@ -1,0 +1,38 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Build WordPress-ready zip
+        run: |
+          mkdir build
+          mkdir build/streamer-toolbox
+          rsync -av --exclude='.git*' --exclude='.github' ./ build/streamer-toolbox/
+          cd build
+          zip -r ../streamer-toolbox-${GITHUB_REF_NAME}.zip streamer-toolbox
+          cd ..
+
+      - name: Extract changelog entry
+        id: changelog
+        run: |
+          VERSION=${GITHUB_REF_NAME}
+          awk "/## \[${VERSION#v}\]/,/^##/" changelog.md | sed '$d' > release_notes.md
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Streamer Toolbox ${{ github.ref_name }}
+          body_path: release_notes.md
+          files: streamer-toolbox-${{ github.ref_name }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
